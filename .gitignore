@@ -1,0 +1,6 @@
+/backend/vendor/
+/dashboard-frontend/node_modules/
+backend/.env
+backend/storage/framework/cache/*
+backend/storage/framework/views/*
+*.log
