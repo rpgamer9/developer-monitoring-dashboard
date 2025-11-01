@@ -1,0 +1,82 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    container_name: monitoring-app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./backend:/var/www
+      - storage_volume:/var/www/storage
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+    expose:
+      - "9000"
+    networks:
+      - monitoring-network
+    depends_on:
+      - mysql
+      - redis
+
+  webserver:
+    image: nginx:alpine
+    container_name: monitoring-webserver
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./backend:/var/www
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./ssl:/etc/nginx/ssl
+    networks:
+      - monitoring-network
+    depends_on:
+      - app
+
+  mysql:
+    image: mysql:8.0
+    container_name: monitoring-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: monitoring_prod
+      MYSQL_USER: monitoring_user
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - monitoring-network
+
+  redis:
+    image: redis:alpine
+    container_name: monitoring-redis
+    restart: unless-stopped
+    networks:
+      - monitoring-network
+
+  frontend:
+    build:
+      context: ./dashboard-frontend
+      dockerfile: Dockerfile.prod
+    container_name: monitoring-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    networks:
+      - monitoring-network
+    depends_on:
+      - webserver
+
+volumes:
+  mysql_data:
+  storage_volume:
+
+networks:
+  monitoring-network:
+    driver: bridge
